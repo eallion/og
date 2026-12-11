@@ -1,0 +1,4 @@
+# Ghost Content API, used by scripts/generate-og.tsx at build time.
+# Create a Custom Integration in Ghost Admin and copy the Content API key.
+GHOST_URL=https://eallion.com
+GHOST_CONTENT_API_KEY=

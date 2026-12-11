@@ -1,30 +1,24 @@
 {
   "name": "og",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "node scripts/fetch-titles.js && node scripts/optimize-font.js && next build",
-    "start": "next start",
-    "lint": "next lint",
-    "fetch-titles": "node scripts/fetch-titles.js",
-    "optimize-font": "node scripts/optimize-font.js",
-    "generate-bg": "node scripts/generate-bg-base64.js"
-  },
-  "dependencies": {
-    "@types/node": "22.16.4",
-    "@types/react": "19.1.8",
-    "@types/react-dom": "19.1.6",
-    "@vercel/og": "^0.7.2",
-    "eslint": "9.31.0",
-    "eslint-config-next": "15.4.1",
-    "next": "15.5.9",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "typescript": "5.8.3"
+    "dev": "cf dev",
+    "generate:og": "tsx scripts/generate-og.tsx",
+    "build": "pnpm generate:og && cf build",
+    "deploy": "pnpm generate:og && cf deploy",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "dotenv": "^17.2.3",
-    "fontmin": "^1.1.1"
+    "@cf-wasm/og": "^0.5.0",
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@types/react": "^19.3.3",
+    "cf": "1.1.0",
+    "react": "^19.3.1",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.173.1"
   }
 }
