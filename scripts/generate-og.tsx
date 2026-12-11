@@ -70,7 +70,7 @@ async function main(): Promise<void> {
 
     const fontBuffer = await readFile(join(ASSET_DIR, "SmileySans-Oblique.ttf"));
     const fontData = fontBuffer.buffer.slice(fontBuffer.byteOffset, fontBuffer.byteOffset + fontBuffer.byteLength);
-    const avatar = toDataUrl(await readFile(join(ASSET_DIR, "eallion.png")), "image/png");
+    const avatar = toDataUrl(await readFile(join(ASSET_DIR, "avatar.png")), "image/png");
 
     const defaultBackground = toDataUrl(
         await sharp(await readFile(join(ASSET_DIR, "featured.jpg")))
