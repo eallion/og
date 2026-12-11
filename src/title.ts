@@ -1,6 +1,6 @@
 const MAX_TITLE_CHARS = 60;
 
-const FALLBACK = "大大的小蜗牛";
+const FALLBACK = "My Blog";
 
 /**
  * Normalizes user input: strips control characters, collapses whitespace and

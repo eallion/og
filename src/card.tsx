@@ -5,6 +5,8 @@ interface CardProps {
     fontSize: number;
     background: string;
     avatar: string;
+    siteName: string;
+    siteHandle: string;
 }
 
 const layer = {
@@ -15,7 +17,7 @@ const layer = {
     height: "100%",
 } as const;
 
-export function Card({ title, fontSize, background, avatar }: CardProps) {
+export function Card({ title, fontSize, background, avatar, siteName, siteHandle }: CardProps) {
     return (
         <div
             style={{
@@ -74,7 +76,7 @@ export function Card({ title, fontSize, background, avatar }: CardProps) {
                         color: "#e8e8e8",
                     }}
                 >
-                    大大的小蜗牛
+                    {siteName}
                 </div>
                 <div
                     style={{
@@ -90,7 +92,7 @@ export function Card({ title, fontSize, background, avatar }: CardProps) {
                         style={{ borderRadius: 20 }}
                     />
                     <span style={{ marginLeft: 12, fontSize: 28, color: "#d0d0d0" }}>
-                        @eallion
+                        {siteHandle}
                     </span>
                 </div>
             </div>

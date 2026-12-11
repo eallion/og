@@ -81,25 +81,35 @@ GET https://og.example.com/api/og?slug=your-post-slug
 
 ## 构建时生成
 
-### 环境变量
+### 构建变量
 
-构建脚本需要：
+构建脚本从环境变量读取配置。Cloudflare 中这些变量配置在 **Settings > Build > Build variables and secrets**，只在构建阶段可用，不是 Worker 运行时变量。
 
-```env
-GHOST_URL=https://blog.example.com
-GHOST_CONTENT_API_KEY=your_content_api_key
-```
-
-这两个值是 Ghost Content API 的地址和 Content API Key，不是 Admin API Key。
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `GHOST_URL` | 是 | Ghost 站点地址，例如 `https://blog.example.com`。 |
+| `GHOST_CONTENT_API_KEY` | 是 | Ghost Content API Key，不是 Admin API Key。 |
+| `SITE_NAME` | 否 | 图片上显示的博客/作者名称，默认 `My Blog`。 |
+| `SITE_HANDLE` | 否 | 图片上显示的 ID，默认 `@yourname`；带不带 `@` 都可以。 |
+| `AVATAR_URL` | 否 | 远程头像地址；不设置时使用 `scripts/assets/avatar.png`。 |
+| `DEFAULT_BACKGROUND_URL` | 否 | 远程默认背景地址；不设置时使用 `scripts/assets/featured.jpg`。 |
 
 本地开发写入 `.dev.vars`：
 
 ```env
 GHOST_URL=https://blog.example.com
 GHOST_CONTENT_API_KEY=your_content_api_key
+SITE_NAME=My Blog
+SITE_HANDLE=@yourname
+# AVATAR_URL=https://blog.example.com/avatar.png
+# DEFAULT_BACKGROUND_URL=https://blog.example.com/default-cover.jpg
 ```
 
 `.dev.vars` 会被 `pnpm generate:og` 自动读取。
+
+品牌变量会参与图片内容哈希：修改 `SITE_NAME`、`SITE_HANDLE`、头像或默认背景后重新构建，会生成新的文件名，不会命中旧缓存。
+
+Worker 名称和自定义域名不属于品牌变量，它们在 `cloudflare.config.ts` 中配置；部署到其他账号时修改这一处。
 
 ### 生成命令
 
@@ -129,6 +139,8 @@ scripts/assets/SmileySans-Oblique.ttf
 scripts/assets/featured.jpg
 scripts/assets/avatar.png
 ```
+
+默认背景和头像可以被 `DEFAULT_BACKGROUND_URL`、`AVATAR_URL` 覆盖；字体固定使用得意黑。
 
 ## 本地开发
 
@@ -216,7 +228,7 @@ Build command 必须是 `pnpm generate:og`，不能留空。留空时不会生�
 
 Deploy command 使用 `npx cf deploy`。`npx wrangler deploy` 不读取 `cloudflare.config.ts`，不要使用。
 
-4. 在 **Settings > Build > Build variables and secrets** 添加 `GHOST_URL` 和 `GHOST_CONTENT_API_KEY`。这两个是构建变量，不是 Worker 运行时 Secret；不要加到 **Settings > Variables and Secrets**。添加后需要重新触发一次构建才会生效。
+4. 在 **Settings > Build > Build variables and secrets** 添加上表中的构建变量：至少 `GHOST_URL`、`GHOST_CONTENT_API_KEY`，再按需添加 `SITE_NAME`、`SITE_HANDLE`、`AVATAR_URL`、`DEFAULT_BACKGROUND_URL`。这些是构建变量，不是 Worker 运行时 Secret；不要加到 **Settings > Variables and Secrets**。添加后需要重新触发一次构建才会生效。
 5. 在 **Settings > Domains & Routes** 确认 `og.example.com` 已作为 Custom Domain 添加。`cloudflare.config.ts` 的 `worker.domains` 也会在部署时声明这个域名。
 6. 把代码推送到 `main`。Cloudflare 会自动安装依赖、运行 `pnpm generate:og`、构建并部署。
 7. 等构建状态变成成功，访问验证地址检查。
@@ -339,6 +351,7 @@ public/og-manifest.json   构建产物，gitignored
 - 只接受 `GET` 和 `HEAD`，其他方法返回 405。
 - 不接收任意图片 URL，封面图只来自 Ghost Content API，避免 SSRF。
 - `/api/og` 只返回构建时已经生成的标题；未知标题回退默认图片，不再实时渲染。
+- 卡片使用统一的 `SITE_NAME` 和 `SITE_HANDLE`，不按文章作者动态切换；多作者站点需要额外扩展。
 - 得意黑不包含所有汉字，`龘`、`㐀` 这类字会显示豆腐块。
 - 适合几百篇文章；数量大幅增加时需要重新评估构建时间。
 
@@ -350,6 +363,8 @@ public/og-manifest.json   构建产物，gitignored
 | 构建失败，Ghost API 返回 401/404 | URL 或 Content API Key 错误 | 检查 `GHOST_URL` 和 Key，确认不是 Admin API Key |
 | `/api/og` 返回 503，提示 OG images are not built | Build command 没有生成 manifest | 把 Build command 设为 `pnpm generate:og` |
 | `/api/og?title=` 返回默认图 | 标题不在 manifest 里 | 确认文章已发布，重新构建；非文章页面使用默认图是预期 |
+| 图片显示 `My Blog` 或 `@yourname` | 没有设置 `SITE_NAME` 或 `SITE_HANDLE` | 在 Build variables 中设置后重新构建 |
+| 远程头像/背景没有生效 | `AVATAR_URL` 或 `DEFAULT_BACKGROUND_URL` 拉取失败 | 检查 URL、Content-Type 和构建日志，失败时会回退本地文件 |
 | `/api/og?slug=` 返回 404 | slug 不在构建产物里 | 检查 Ghost slug，重新构建 |
 | 图片内容没有更新 | 浏览器或社交平台缓存 | 加 `v=2`，或重新构建后使用新哈希 URL |
 | 构建失败，提示 Worker 名称不匹配 | Dashboard Worker 名称和 `cloudflare.config.ts` 的 `worker.name` 不一致 | 两边都改成 `og` |

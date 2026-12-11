@@ -22,7 +22,7 @@ if (existsSync(join(ROOT, ".dev.vars"))) {
     process.loadEnvFile(join(ROOT, ".dev.vars"));
 }
 
-function sha256(input: string): string {
+function sha256(input: string | Buffer): string {
     return createHash("sha256").update(input).digest("hex");
 }
 
@@ -32,6 +32,27 @@ function toDataUrl(bytes: Buffer, mime: string): string {
 
 function safeSlug(slug: string): string {
     return slug.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 200) || "post";
+}
+
+async function fetchOptionalImage(url: string): Promise<Buffer | null> {
+    try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+
+        if (!response.ok) return null;
+
+        const mime = response.headers.get("content-type")?.split(";")[0].trim() ?? "";
+
+        if (!mime.startsWith("image/")) return null;
+
+        const bytes = await response.arrayBuffer();
+
+        if (bytes.byteLength > 8 * 1024 * 1024) return null;
+
+        return Buffer.from(bytes);
+    } catch (error) {
+        console.warn(`Image fetch failed for ${url}: ${String(error)}`);
+        return null;
+    }
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
@@ -68,17 +89,29 @@ async function main(): Promise<void> {
 
     console.log(`Fetching ${posts.length} posts; rendering with concurrency ${CONCURRENCY}`);
 
+    const siteName = process.env.SITE_NAME?.trim() || "My Blog";
+    const rawHandle = process.env.SITE_HANDLE?.trim() || "@yourname";
+    const siteHandle = rawHandle.startsWith("@") ? rawHandle : `@${rawHandle}`;
+    const avatarUrl = process.env.AVATAR_URL?.trim();
+    const defaultBackgroundUrl = process.env.DEFAULT_BACKGROUND_URL?.trim();
+
     const fontBuffer = await readFile(join(ASSET_DIR, "SmileySans-Oblique.ttf"));
     const fontData = fontBuffer.buffer.slice(fontBuffer.byteOffset, fontBuffer.byteOffset + fontBuffer.byteLength);
-    const avatar = toDataUrl(await readFile(join(ASSET_DIR, "avatar.png")), "image/png");
 
-    const defaultBackground = toDataUrl(
-        await sharp(await readFile(join(ASSET_DIR, "featured.jpg")))
-            .resize(1200, 630, { fit: "cover" })
-            .jpeg({ quality: 80, mozjpeg: true })
-            .toBuffer(),
-        "image/jpeg",
-    );
+    const remoteAvatar = avatarUrl ? await fetchOptionalImage(avatarUrl) : null;
+    const avatarPng = await sharp(remoteAvatar ?? (await readFile(join(ASSET_DIR, "avatar.png"))))
+        .resize(96, 96, { fit: "cover" })
+        .png()
+        .toBuffer();
+    const avatar = toDataUrl(avatarPng, "image/png");
+
+    const remoteBackground = defaultBackgroundUrl ? await fetchOptionalImage(defaultBackgroundUrl) : null;
+    const defaultBackgroundJpeg = await sharp(remoteBackground ?? (await readFile(join(ASSET_DIR, "featured.jpg"))))
+        .resize(1200, 630, { fit: "cover" })
+        .jpeg({ quality: 80, mozjpeg: true })
+        .toBuffer();
+    const defaultBackground = toDataUrl(defaultBackgroundJpeg, "image/jpeg");
+    const brandKey = [siteName, siteHandle, sha256(avatarPng), sha256(defaultBackgroundJpeg)].join("\n");
 
     const backgroundCache = new Map<string, Promise<string>>();
 
@@ -113,7 +146,14 @@ async function main(): Promise<void> {
     async function renderCard(title: string, background: string, hashInput: string) {
         const hash = sha256(hashInput).slice(0, 8);
         const svg = await render(
-            <Card title={title} fontSize={titleFontSize(title)} background={background} avatar={avatar} />,
+            <Card
+                title={title}
+                fontSize={titleFontSize(title)}
+                background={background}
+                avatar={avatar}
+                siteName={siteName}
+                siteHandle={siteHandle}
+            />,
             {
                 width: 1200,
                 height: 630,
@@ -140,7 +180,7 @@ async function main(): Promise<void> {
         const { hash, jpeg } = await renderCard(
             title,
             background,
-            `${CARD_VERSION}\n${title}\n${post.feature_image ?? ""}\n${post.updated_at ?? ""}`,
+            `${CARD_VERSION}\n${brandKey}\n${title}\n${post.feature_image ?? ""}\n${post.updated_at ?? ""}`,
         );
         const filename = `${safeSlug(post.slug)}-${hash}.jpg`;
 
@@ -160,11 +200,11 @@ async function main(): Promise<void> {
         };
     });
 
-    const defaultTitle = normalizeTitle(null);
+    const defaultTitle = normalizeTitle(siteName);
     const defaultRender = await renderCard(
         defaultTitle,
         defaultBackground,
-        `${CARD_VERSION}\ndefault\n${defaultTitle}`,
+        `${CARD_VERSION}\n${brandKey}\ndefault\n${defaultTitle}`,
     );
     const defaultPath = `/og/default-${defaultRender.hash}.jpg`;
 

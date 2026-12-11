@@ -1,4 +1,13 @@
 # Ghost Content API, used by scripts/generate-og.tsx at build time.
 # Create a Custom Integration in Ghost Admin and copy the Content API key.
-GHOST_URL=https://eallion.com
+GHOST_URL=https://blog.example.com
 GHOST_CONTENT_API_KEY=
+
+# Build-time branding. These are read when the images are generated.
+SITE_NAME=My Blog
+SITE_HANDLE=@yourname
+
+# Optional: remote images. If omitted, scripts/assets/avatar.png and
+# scripts/assets/featured.jpg are used.
+# AVATAR_URL=https://blog.example.com/avatar.png
+# DEFAULT_BACKGROUND_URL=https://blog.example.com/default-cover.jpg
